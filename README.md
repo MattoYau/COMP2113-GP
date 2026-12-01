@@ -10,13 +10,19 @@
 | Member | GitHub username | Responsibility |
 |---|---|---|
 | Member 1 | To be filled | Coordinator / integration |
-| Lin Fung Kit | Akariza | To be decided |
+| Lin Fung Kit | Akar1za | To be decided |
 | Member 3 | To be filled | To be decided |
 
 **Repository access:** Keep this repository **private**, and grant the teaching-team account `engg1340comp2113` access.
 
 ## Project proposal
 **Topic:** Parking Lot Management — ParkWise.
+**Core features:**
+- 120 spaces in two zones: Regular 100 (10x10), VIP 20 (4x5)
+- VIP checked against a plate list; VIP may fall back to the Regular zone
+- FIFO waiting queue when a zone is full
+- Simulated clock; fees computed from parking duration
+- Persistent storage in data/*.txt
 
 **Target:** A complete C++17 command-line application with a clear workflow and demonstrable correctness.
 
