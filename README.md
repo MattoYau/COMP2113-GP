@@ -10,7 +10,7 @@
 | Member | GitHub username | Responsibility |
 |---|---|---|
 | Member 1 | To be filled | Coordinator / integration |
-| Member 2 | To be filled | To be decided |
+| Lin Fung Kit | Akariza | To be decided |
 | Member 3 | To be filled | To be decided |
 
 **Repository access:** Keep this repository **private**, and grant the teaching-team account `engg1340comp2113` access.
