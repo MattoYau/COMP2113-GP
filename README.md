@@ -1,6 +1,6 @@
 # COMP2113 Group Project (2026–2027, Semester 1)
 
-> **Status:** Setup in progress — project topic and owners to be confirmed by the three team members.
+> **Status:** In development — ParkWise (parking lot management system).
 
 ## Important dates
 - **December 4, 2026:** Final project, documentation, and demo links due on Moodle.
@@ -16,7 +16,7 @@
 **Repository access:** Keep this repository **private**, and grant the teaching-team account `engg1340comp2113` access.
 
 ## Project proposal
-**Topic:** To be selected together.
+**Topic:** Parking Lot Management — ParkWise.
 
 **Target:** A complete C++17 command-line application with a clear workflow and demonstrable correctness.
 
