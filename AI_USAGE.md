@@ -9,7 +9,7 @@ Store complete prompts and relevant outputs or links/records to complete interac
 | Date | Team member | Tool/model | Purpose | Prompt/history location | Result integrated? | Verification |
 |---|---|---|---|---|---|---|
 | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-
+| 2026-12-02 | Alan Lin Fung Kit | DeepSeek Harness (V4.1 Flash) | Review the first draft of the pricing module | **P:** I am building ParkWise, a command-line parking management system. 120 spaces in two zones, Regular 100 (10x10) and VIP 20 (4x5). Regular users only use the Regular zone; VIP users try VIP first and may fall back to Regular. Regular pay 20 HKD per started hour with a one-hour minimum; VIP get the first 30 minutes free then 10 HKD per started hour. Here is my member.cpp — does it satisfy the requirements? Please check for loopholes.<br>**O:** The fee arithmetic is correct for both tiers. Two problems: a Regular member with a negative duration still returns 20 HKD, because the one-hour minimum is applied before any negative check; and the module has no header, so no other file can call it. | Partly — formulas kept, the negative guard was deferred to the caller | Compiled the file and ran 15 boundary values (−60 … 1200); every non-negative case matched the specification |
 ## 3. AI-assisted workflow
 Explain where AI helped with self-learning, code development/debugging, test design, or documentation.
 
