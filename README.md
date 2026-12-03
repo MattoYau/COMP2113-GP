@@ -9,7 +9,7 @@
 ## Team
 | Member | GitHub username | Responsibility |
 |---|---|---|
-| Member 1 | To be filled | Coordinator / integration |
+| Yau Ka Long Matto | MattoYau | Coordinator / integration |
 | Lin Fung Kit | Akar1za | To be decided |
 | Member 3 | To be filled | To be decided |
 
