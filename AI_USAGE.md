@@ -19,12 +19,51 @@ Store complete prompts and relevant outputs or links/records to complete interac
 | 2026-12-03 | Lin Fung Kit | DeepSeek Harness (V4.1 Flash) | Point out that the pool could no longer be read from outside | **P:** I see you changed `free_` to private — doesn't that mean another file cannot use it? I do not agree with that. Is there another way to read the coordinates from another file?<br>**O:** Private prevents modification, not reading. Add a read-only accessor that returns `const std::vector<Spot>&`; callers can iterate over the free slots but cannot modify the container. If only a single question is needed, expose a targeted query such as `isFree(Spot)` instead. | Yes — `const std::vector<Spot>& list() const` was added | The accessor compiles and returns the internal vector; assigning through it is rejected by the compiler (`const` reference) |
 
 ## 3. AI-assisted workflow
-Explain where AI helped with self-learning, code development/debugging, test design, or documentation.
+**Lin Fung Kit**
+Self-learning (rows 2, 3 and 4). We asked what a header is for, what an abstract base class is, and what virtual does. Each time we wrote a small program afterwards so we could see the behaviour ourselves before using it in the project.
+
+Code development (rows 1, 5 and 6). For both modules we wrote the code first and then asked the AI to check it against our own description. The answer pointed out what was wrong and we decided what to change. The freepool first version was not repaired. When the two-zone requirement appeared we asked how the design should change, and wrote the class version from the requirement.
+
+Debugging (rows 1 and 5). The two reviews found two problems we had not noticed: a negative duration was still charged to a Regular member, and taking a slot from an empty pool pushed the counter below zero. We then reproduced both by running the code.
+
+We did not ask the AI to design our test cases. The durations we test with were taken from the pricing rules themselves (30/31, 60/61, 90/91 minutes), and the pool tests were written to cover the empty, full and two-pool cases.
+
+(other members)
+
+
 
 ## 4. Human verification
 Explain exactly how team members reviewed, compiled, ran, tested, corrected, or rejected AI-assisted suggestions.
+Lin Fung Kit
+Compiling. Every file was built with -std=c++17 -pedantic-errors -Wall -Wextra. A warning was treated as a problem and fixed before we went on.
+
+Fees. We ran calcFee on many durations and compared the results with values we worked out by hand from the rules. After the class refactor we ran the same durations again and the numbers were the same, so the refactor had not changed the fees.
+
+Behaviour we could not read from the code. We wrote a small program with two classes and printed which calcFee ran, and which destructor ran on delete.
+
+The pool. We ran it on purpose past empty and printed the counter. It went to −1 and afterwards came back to 99 instead of 100.
+
+Read-only access. We tried to change a value through list(). The compiler rejected it, which showed the accessor is read-only.
+
+Disagreeing with an answer. In row 7 we disagreed with making the storage private and asked for a way to read it.
+
+(other members)
 
 ## 5. Critical reflection
 Identify at least one concrete useful suggestion and one mistake/limitation discovered by human checking.
+
+Lin Fung Kit
+A useful suggestion.
+
+member.h has a line we did not understand:
+**virtual ~Member() = default;**
+The AI explained that the two pricing rules are held as std::unique_ptr<Member>, so they are deleted through a Member* pointer. Without virtual on the destructor, only ~Member() runs and the derived part is never destroyed.
+
+We tested it with two classes. With virtual the derived destructor ran when the object was deleted. Without it, only the base destructor ran.
+
+The line stayed in the header. We can now say what it does.
+
+A mistake found by checking. In row 7 the AI's design made the pool storage private and gave only take, put, size and empty. We pointed out that another file needs to read the free slots. The AI had treated "do not let others modify it" as "do not let others see it". The result was a const reference accessor, which allows reading and blocks writing.
+
 
 > This file is a starter only. Every member must preserve their **real** AI interactions and document genuine verification.
