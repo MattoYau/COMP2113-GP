@@ -9,7 +9,6 @@ Store complete prompts and relevant outputs or links/records to complete interac
 
 | Date | Team member | Tool/model | Purpose | Prompt/history location | Result integrated? | Verification |
 |---|---|---|---|---|---|---|
-| TBD | TBD | TBD | TBD | TBD | TBD | TBD |
 | 2026-12-02 | Lin Fung Kit | DeepSeek Harness (V4.1 Flash) | Review the first draft of the pricing module | **P:** I am building ParkWise, a command-line parking management system. 120 spaces in two zones, Regular 100 (10x10) and VIP 20 (4x5). Regular users only use the Regular zone; VIP users try VIP first and may fall back to Regular. Regular pay 20 HKD per started hour with a one-hour minimum; VIP get the first 30 minutes free then 10 HKD per started hour. Here is my member.cpp — does it satisfy the requirements? Please check for loopholes.<br>**O:** The fee arithmetic is correct for both tiers. Two problems: a Regular member with a negative duration still returns 20 HKD, because the one-hour minimum is applied before any negative check; and the module has no header, so no other file can call it. | Partly — formulas kept, the negative guard was deferred to the caller | Compiled the file and ran 15 boundary values (−60 … 1200); every non-negative case matched the specification |
 | 2026-12-02 | Lin Fung Kit | DeepSeek Harness (V4.1 Flash) | Create `member.h` | **P:** I want to make a header for member. How do I do it, and what does a header actually do?<br>**O:** Declarations (semicolon, no body) belong in the .h; definitions belong in the .cpp; `#pragma once` stops double inclusion; the .cpp must include its own header first so the compiler checks that declaration and definition agree; `main()` belongs to the entry point, not to a module. | Yes — the file was split into `member.h` and `member.cpp` | `g++ -std=c++17 -pedantic-errors -Wall -Wextra -c member.cpp` produced no output; linking with a separate driver produced no duplicate `main` |
 | 2026-12-02 | Lin Fung Kit | DeepSeek Harness (V4.1 Flash) | Understand abstract classes and pure virtual functions | **P:** I have already set up `member.h` and `member.cpp`, but I plan to use OOP polymorphism in this feature. Can you explain what an abstract base class and a pure virtual function are?<br>**O:** An abstract base class states which operations every subtype must provide without supplying them itself. A pure virtual function is declared with `= 0`, has no body, and must be implemented by every derived class. A class containing one cannot be instantiated. Calls through a base pointer are resolved from the object's dynamic type. | Yes — `calcFee` was refactored into a class hierarchy with `RegularMember` and `VipMember` | Re-ran the same boundary table after the refactor; the figures were identical (Regular 20/40/60/400, VIP 0/10/20/200), confirming the change altered structure and not behaviour |
@@ -35,6 +34,7 @@ We did not ask the AI to design our test cases. The durations we test with were 
 ## 4. Human verification
 Explain exactly how team members reviewed, compiled, ran, tested, corrected, or rejected AI-assisted suggestions.
 Lin Fung Kit
+
 Compiling. Every file was built with -std=c++17 -pedantic-errors -Wall -Wextra. A warning was treated as a problem and fixed before we went on.
 
 Fees. We ran calcFee on many durations and compared the results with values we worked out by hand from the rules. After the class refactor we ran the same durations again and the numbers were the same, so the refactor had not changed the fees.
@@ -53,6 +53,7 @@ Disagreeing with an answer. In row 7 we disagreed with making the storage privat
 Identify at least one concrete useful suggestion and one mistake/limitation discovered by human checking.
 
 Lin Fung Kit
+
 A useful suggestion.
 
 member.h has a line we did not understand:
