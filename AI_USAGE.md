@@ -2,7 +2,7 @@
 
 ## 1. Tools and models
 Record each AI tool, its actual model (when known), and which teammate used it. Do not invent model versions.
-|---|---|---|---|---|---|---|
+| Date | Team member | Tool/model | Purpose | Prompt/history location | Result integrated? | Verification |
 | DeepSeek Harness (desktop client) | DeepSeek V4.1 Flash | Lin Fung Kit | Requirement analysis, design discussion, drafting and reviewing C++ code, explaining C++ features |
 
 ## 2. Complete prompt history
