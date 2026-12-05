@@ -2,7 +2,8 @@
 
 ## 1. Tools and models
 Record each AI tool, its actual model (when known), and which teammate used it. Do not invent model versions.
-
+| Tool | Model | Used by | Used for |
+|---|---|---|---|
 | DeepSeek Harness (desktop client) | DeepSeek V4.1 Flash | Lin Fung Kit | Requirement analysis, design discussion, drafting and reviewing C++ code, explaining C++ features |
 
 ## 2. Complete prompt history
@@ -19,7 +20,8 @@ Store complete prompts and relevant outputs or links/records to complete interac
 | 2026-12-03 | Lin Fung Kit | DeepSeek Harness (V4.1 Flash) | Point out that the pool could no longer be read from outside | **P:** I see you changed `free_` to private — doesn't that mean another file cannot use it? I do not agree with that. Is there another way to read the coordinates from another file?<br>**O:** Private prevents modification, not reading. Add a read-only accessor that returns `const std::vector<Spot>&`; callers can iterate over the free slots but cannot modify the container. If only a single question is needed, expose a targeted query such as `isFree(Spot)` instead. | Yes — `const std::vector<Spot>& list() const` was added | The accessor compiles and returns the internal vector; assigning through it is rejected by the compiler (`const` reference) |
 
 ## 3. AI-assisted workflow
-**Lin Fung Kit**
+### Lin Fung Kit
+
 Self-learning (rows 2, 3 and 4). We asked what a header is for, what an abstract base class is, and what virtual does. Each time we wrote a small program afterwards so we could see the behaviour ourselves before using it in the project.
 
 Code development (rows 1, 5 and 6). For both modules we wrote the code first and then asked the AI to check it against our own description. The answer pointed out what was wrong and we decided what to change. The freepool first version was not repaired. When the two-zone requirement appeared we asked how the design should change, and wrote the class version from the requirement.
@@ -34,10 +36,9 @@ We did not ask the AI to design our test cases. The durations we test with were 
 
 ## 4. Human verification
 Explain exactly how team members reviewed, compiled, ran, tested, corrected, or rejected AI-assisted suggestions.
-Lin Fung Kit
+### Lin Fung Kit
 
-Compiling. Every file was built with -std=c++17 -pedantic-errors -Wall -Wextra. A warning was treated as a problem and fixed before we went on.
-
+**Compiling.** Every file was built with `-std=c++17 -pedantic-errors -Wall -Wextra`. A warning was treated as a problem and fixed before we went on.
 Fees. We ran calcFee on many durations and compared the results with values we worked out by hand from the rules. After the class refactor we ran the same durations again and the numbers were the same, so the refactor had not changed the fees.
 
 Behaviour we could not read from the code. We wrote a small program with two classes and printed which calcFee ran, and which destructor ran on delete.
