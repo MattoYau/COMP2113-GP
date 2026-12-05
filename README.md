@@ -8,8 +8,8 @@ ParkWise is a terminal-based C++ application that simulates the operation of a 1
 
 | Name | University ID | GitHub | Primary contributions |
 | --- | --- | --- | --- |
-| Yau Ka Long Matto | [Insert UID] | [MattoYau](https://github.com/MattoYau) | Project coordination, main program, parking logic, storage, UI and integration |
-| Lin Fung Kit | [Insert UID] | [Akar1za](https://github.com/Akar1za) | Shared types, membership pricing, free-space pool and module design |
+| Yau Ka Long Matto | 3036467448 | [MattoYau](https://github.com/MattoYau) | Project coordination, main program, parking logic, storage, UI and integration |
+| Lin Fung Kit | 3036525123 | [Akar1za](https://github.com/Akar1za) | Shared types, membership pricing, free-space pool and module design |
 
 > Confirm the final official group roster and university IDs before submission. Include any additional officially registered member as required by the teaching team.
 
