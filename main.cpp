@@ -114,11 +114,8 @@ bool saveApplication(const ParkingLot& lot, const AppConfig& config) {
     for (std::size_t i = 0; i < STATE_FILES.size(); ++i) {
         const auto candidate = directory / (std::string(STATE_FILES[i]) + ".tmp");
         bool alreadyExists = false;
-        if (!existsChecked(candidate, alreadyExists) || alreadyExists) {
-            std::cerr << "Cannot use temporary save path " << candidate << '\n';
-            removeTemporaryFiles(temporary);
-            return false;
-        }
+        std::error_code ignored;
+        fs::remove(candidate, ignored);
         temporary[i] = candidate;
         if (!writeLines(temporary[i].string(), *records[i])) {
             std::cerr << "Failed to write " << temporary[i] << '\n';
