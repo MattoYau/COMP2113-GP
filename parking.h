@@ -17,11 +17,13 @@ struct Ticket {
     Zone zone;
     Spot spot;
     int entryMinute;
+    int vipFee = 0; // One-time registration charge, due at checkout.
 };
 
 struct WaitingVehicle {
     std::string plate;
     bool vip;
+    bool pendingRegistration = false; // Completed only when admitted.
 };
 
 struct Transaction {
@@ -41,7 +43,7 @@ public:
     ParkingLot() = default;
 
     // Gate operations return a message for the console UI.
-    std::string checkIn(const std::string& plate);
+    std::string checkIn(const std::string& plate, bool registerVip = false);
     std::string checkOut(const std::string& plate);
     std::string advanceTime(int minutes);
     std::string searchVehicle(const std::string& plate) const;

@@ -2,7 +2,7 @@
 
 **COMP2113 Programming Technologies | Group Project | 2026–2027, Semester 1**
 
-ParkWise is a terminal-based C++ application that simulates the operation of a 120-space car park. It assigns parking spaces according to membership eligibility and availability, manages waiting vehicles, calculates parking charges and records completed transactions. A simulated clock and persistent storage allow the operator to reproduce parking scenarios and resume an earlier session without losing the car park's state.
+ParkWise is a terminal-based C++ application that simulates the operation of a 120-space car park. It assigns parking spaces according to membership eligibility and availability, manages waiting vehicles, registers VIP members, calculates parking charges and records completed transactions. A simulated clock and persistent storage allow the operator to reproduce parking scenarios and resume an earlier session without losing the car park's state.
 
 ## Team Members
 
@@ -83,6 +83,7 @@ Commands are case-insensitive. Licence plates consist of 1–16 letters or digit
 | Command | Purpose |
 | --- | --- |
 | `AB1234 IN` | Check in an arriving vehicle |
+| `AB1234 IN VIP` | Request VIP registration on admission (HK$99 once) |
 | `AB1234 OUT` | Check out a parked vehicle and calculate its fee |
 | `WAIT 60` | Advance the simulated clock by 60 minutes |
 | `FIND AB1234` | Find a parked or waiting vehicle |
@@ -92,7 +93,7 @@ Commands are case-insensitive. Licence plates consist of 1–16 letters or digit
 | `HELP` | Display the command menu |
 | `EXIT` | Save state and exit |
 
-The alternative gate syntax `IN AB1234` and `OUT AB1234` is also supported. End-of-input returns from the menu and triggers saving.
+The alternative gate syntax `IN AB1234`, `IN AB1234 VIP` and `OUT AB1234` is also supported. End-of-input returns from the menu and triggers saving.
 
 ## Parking Zones and Allocation
 
@@ -114,10 +115,11 @@ ParkWise maintains one first-in, first-out (FIFO) queue per zone.
 - A VIP member joins the shorter queue when both zones are full. Equal queue lengths favour the VIP queue.
 - When a vehicle departs, exactly one waiting vehicle from that zone is automatically admitted if the queue is non-empty.
 - Vehicles do not switch queues. Parking duration begins when a vehicle is admitted, not when it joins a queue.
+- A newly requested VIP registration is retained while waiting. The registration becomes effective only upon admission. The queue display marks such requests as pending.
 
 ## Membership and Parking Fees
 
-Membership is determined using a licence plate registry. The fee depends on membership, not the physical zone occupied.
+Membership is determined using a licence plate registry. A regular vehicle can request VIP registration using `AB1234 IN VIP`. The fee depends on membership, not the physical zone occupied. Upon admission, a new VIP member incurs a one-time HK$99 registration charge that is settled with the first parking bill; existing VIP members are not charged again. Membership remains valid after departure and restart. A pending request in a queue is not a completed registration.
 
 | Membership | Pricing rule |
 | --- | --- |
@@ -135,7 +137,7 @@ Membership is determined using a licence plate registry. The fee depends on memb
 | 91 minutes | 40 | 20 |
 | 120 minutes | 40 | 20 |
 
-A VIP member parked in the regular zone retains VIP pricing. The membership class hierarchy encapsulates the two fee policies.
+The table lists parking fees only; add HK$99 for a newly registered VIP member’s first bill. For example, a new VIP staying 90 minutes owes HK$109, while an existing VIP staying 90 minutes owes HK$10. A VIP parked in the regular zone retains VIP pricing. The membership class hierarchy encapsulates the two parking fee policies.
 
 The clock starts at minute 0 in a new session and advances only through a valid `WAIT` command. It is restored after restarting, and no real-world waiting is needed. Parking charges and licence plate detection are simulated; the application does not process real payments or camera images.
 
@@ -151,7 +153,7 @@ The `MAP` command renders both zones using active tickets rather than maintainin
 
 Each zone shows its occupied and available space counts. `FIND` returns a vehicle's parking location or queue position. The command prompt displays the simulated minute and remaining capacity.
 
-After departure, the receipt displays the fee, duration, member tier and zone. `REPORT` shows the licence plate, tier, zone, entry and exit times, duration and fee for each completed transaction, plus regular, VIP and total revenue.
+After departure, the receipt displays the total fee, duration, member tier and zone, and identifies any registration charge. `REPORT` shows the licence plate, tier, zone, entry and exit times, duration, parking fee, VIP registration charge and total fee for each completed transaction. The report summarises regular, VIP, registration (included within VIP revenue) and overall revenue.
 
 ## Persistent Data
 
@@ -159,24 +161,25 @@ Four plain-text files are used in the selected data directory.
 
 | File | Contents |
 | --- | --- |
-| `vip_members.txt` | Optional registry: one VIP licence plate per line |
-| `parking_state.txt` | Active tickets, available spaces and both queues in order |
-| `history.txt` | Completed transactions and calculated fees |
+| `vip_members.txt` | Optional initial registry: one VIP licence plate per line |
+| `parking_state.txt` | Active tickets, available spaces, both queues and pending registrations, and the persistent VIP registry |
+| `history.txt` | Completed transactions, parking fees and registration charges |
 | `clock.txt` | Current simulated minute |
 
-If all three state files are absent, the system starts with an empty car park. A missing VIP registry means that no vehicles are registered as VIP. If only part of the saved state exists or a record is invalid, startup fails rather than silently resetting the parking data.
+If all three state files are absent, the system starts with an empty car park. A missing initial VIP registry means there are no preconfigured VIP members; memberships saved in the parking state are still restored. If only part of the saved state exists or a record is invalid, startup fails rather than silently resetting the parking data.
 
-Restoration validates coordinates, capacity, duplicate plates, queue eligibility and transaction fees. The system constructs a temporary parking state before replacing its current one. Storage handles line endings and stream errors separately from parking logic.
+Restoration validates coordinates, capacity, duplicate plates, queue eligibility, fixed registration charges, membership records and transaction fees. The system constructs a temporary parking state before replacing its current one. Storage handles line endings and stream errors separately from parking logic.
+
+Saved records use the version marker `PARKWISE_V2`. Earlier V1 saves are rejected without overwriting them; use a fresh data directory for V2 and retain existing files as backups. No automatic conversion is provided.
 
 On exit, updated state files are staged at temporary paths before replacement. Individual replacements are atomic on the target Linux environment; the three-file save is not a single atomic transaction.
 
 ## Example Session
 
-To try the program with a registered VIP vehicle without affecting an existing dataset:
+To try the program with a new VIP registration without affecting an existing dataset:
 
 ```bash
 demo_dir=$(mktemp -d)
-printf 'VIP1\n' > "$demo_dir/vip_members.txt"
 ./main --data-dir "$demo_dir"
 ```
 
@@ -184,7 +187,7 @@ Enter the following commands:
 
 ```text
 AB1234 IN
-VIP1 IN
+VIP1 IN VIP
 MAP
 WAIT 61
 FIND AB1234
@@ -194,7 +197,7 @@ REPORT
 EXIT
 ```
 
-The regular vehicle is assigned a regular space and the VIP vehicle is assigned a VIP space. After 61 minutes, their charges are HK$40 and HK$10 respectively. The report displays two completed transactions and total revenue of HK$50.
+The regular vehicle is assigned a regular space and the VIP vehicle is assigned a VIP space. After 61 minutes, their charges are HK$40 and HK$109 respectively (HK$10 parking plus HK$99 registration). The report displays two completed transactions and total revenue of HK$149.
 
 Start the program again with the same directory:
 
@@ -202,7 +205,7 @@ Start the program again with the same directory:
 ./main --data-dir "$demo_dir"
 ```
 
-Use `REPORT` to inspect the restored transactions and `EXIT` to close the program.
+Use `REPORT` to inspect the restored transactions. Enter `VIP1 IN` to confirm that the vehicle is recognised as VIP without requesting registration again. An immediate checkout has a charge of HK$0. Use `EXIT` to close the program.
 
 ## Source Layout
 
@@ -211,7 +214,7 @@ Use `REPORT` to inspect the restored transactions and `EXIT` to close the progra
 | [type.h](type.h) | Shared zone enumeration and spot coordinates |
 | [member.h](member.h), [member.cpp](member.cpp) | Abstract membership interface and derived pricing policies |
 | [freepool.h](freepool.h), [freepool.cpp](freepool.cpp) | Available space management for each zone |
-| [parking.h](parking.h), [parking.cpp](parking.cpp) | Active tickets, VIP registry, allocation, gate control, queues, fees, clock, history and state conversion |
+| [parking.h](parking.h), [parking.cpp](parking.cpp) | Active tickets, VIP registry and registration, allocation, gate control, queues, fees, clock, history and state conversion |
 | [storage.h](storage.h), [storage.cpp](storage.cpp) | Generic text-file reading, writing, validation and string utilities |
 | [ui.h](ui.h), [ui.cpp](ui.cpp) | Command menu, input parsing, parking map, queue display, receipts and reports |
 | [main.h](main.h), [main.cpp](main.cpp) | Application configuration, startup, persistence coordination and entry point |

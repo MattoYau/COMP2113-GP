@@ -21,6 +21,7 @@ const char* tierName(bool vip) {
 void printMenu() {
     std::cout << "\n========== PARKWISE | SMART PARKING ==========\n"
               << "GATE        AB1234 IN     Vehicle arrival\n"
+              << "            AB1234 IN VIP Register VIP on admission (HK$99 once)\n"
               << "            AB1234 OUT    Vehicle departure\n"
               << "TIME        WAIT 60       Advance clock (minutes)\n"
               << "LOOKUP      FIND AB1234   Find parked/queued vehicle\n"
@@ -32,6 +33,7 @@ void printMenu() {
               << "---------------------------------------------\n"
               << "Regular: HK$20/started hour (minimum 1 hour)\n"
               << "VIP: first 30 min free, then HK$10/started hour\n"
+              << "New VIP registration: HK$99, due with the first parking bill.\n"
               << "Alternative gate syntax: IN AB1234 or OUT AB1234\n"
               << "Commands and plates are case-insensitive.\n";
 }
@@ -75,33 +77,39 @@ void printQueues(const ParkingLot& lot) {
         if (vehicles.empty()) std::cout << "  No vehicles waiting.\n";
         for (std::size_t i = 0; i < vehicles.size(); ++i)
             std::cout << "  " << i + 1 << ". " << vehicles[i].plate
-                      << " [" << tierName(vehicles[i].vip) << "]\n";
+                      << " [" << tierName(vehicles[i].vip)
+                      << (vehicles[i].pendingRegistration ? ", registration pending" : "") << "]\n";
     }
 }
 
 void printReport(const ParkingLot& lot) {
     const auto& history = lot.getHistory();
-    double regularRevenue = 0, vipRevenue = 0;
+    double regularRevenue = 0, vipRevenue = 0, registrationRevenue = 0;
     std::ostringstream out;
     out << "\n========== TRANSACTION REPORT ==========\n"
         << std::left << std::setw(18) << "Plate" << std::setw(10) << "Tier"
         << std::setw(10) << "Zone" << std::right << std::setw(10) << "Entry"
         << std::setw(10) << "Exit" << std::setw(10) << "Minutes"
-        << std::setw(12) << "Fee (HK$)" << '\n' << std::string(80, '-') << '\n';
+        << std::setw(12) << "Parking" << std::setw(12) << "VIP signup"
+        << std::setw(12) << "Total HK$" << '\n' << std::string(104, '-') << '\n';
     out << std::fixed << std::setprecision(2);
     for (const auto& tx : history) {
         const auto& t = tx.ticket;
         if (t.vip) vipRevenue += tx.fee;
         else regularRevenue += tx.fee;
+        registrationRevenue += t.vipFee;
         out << std::left << std::setw(18) << t.plate
             << std::setw(10) << tierName(t.vip) << std::setw(10) << ParkingLot::zoneName(t.zone)
             << std::right << std::setw(10) << t.entryMinute << std::setw(10) << tx.exitMinute
-            << std::setw(10) << tx.exitMinute - t.entryMinute << std::setw(12) << tx.fee << '\n';
+            << std::setw(10) << tx.exitMinute - t.entryMinute
+            << std::setw(12) << tx.fee - t.vipFee << std::setw(12) << t.vipFee
+            << std::setw(12) << tx.fee << '\n';
     }
     if (history.empty()) out << "No completed transactions.\n";
     out << "\nCompleted transactions: " << history.size()
         << "\nRegular revenue: HK$" << regularRevenue
         << "\nVIP revenue:     HK$" << vipRevenue
+        << "\n  Including VIP registration: HK$" << registrationRevenue
         << "\nTotal revenue:   HK$" << regularRevenue + vipRevenue << '\n';
     std::cout << out.str();
 }
@@ -112,11 +120,11 @@ bool parseMinutes(const std::string& text, int& minutes) {
     return (input >> minutes) && minutes > 0 && input.eof();
 }
 
-void gate(ParkingLot& lot, const std::string& plate, bool entering) {
+void gate(ParkingLot& lot, const std::string& plate, bool entering, bool registerVip = false) {
     if (entering) {
         if (!ParkingLot::normalizePlate(plate).empty())
             std::cout << "Detected membership: " << tierName(lot.isVip(plate)) << '\n';
-        std::cout << lot.checkIn(plate) << '\n';
+        std::cout << lot.checkIn(plate, registerVip) << '\n';
     } else {
         std::size_t before = lot.getHistory().size();
         std::cout << lot.checkOut(plate) << '\n';
@@ -142,7 +150,7 @@ void runMenu(ParkingLot& lot) {
         }
 
         std::istringstream input(upper(line));
-        std::string first, second, extra;
+        std::string first, second, third, extra;
         if (!(input >> first)) continue;
         if (!(input >> second)) {
             if (first == "EXIT") return;
@@ -151,8 +159,10 @@ void runMenu(ParkingLot& lot) {
             else if (first == "QUEUES") printQueues(lot);
             else if (first == "REPORT") printReport(lot);
             else std::cout << "Unknown or incomplete command. Type HELP.\n";
-        } else if (input >> extra) {
-            std::cout << "Too many arguments. Type HELP.\n";
+        } else if (input >> third) {
+            if (third == "VIP" && !(input >> extra) && (first == "IN" || second == "IN"))
+                gate(lot, first == "IN" ? second : first, true, true);
+            else std::cout << "Invalid arguments. Use AB1234 IN VIP or type HELP.\n";
         } else if (first == "WAIT") {
             int minutes = 0;
             if (parseMinutes(second, minutes))

@@ -8,7 +8,8 @@
 
 namespace {
 constexpr int MAX_MINUTES = 10000000;
-const char* VERSION = "PARKWISE_V1";
+constexpr int VIP_REGISTRATION_FEE = 99;
+const char* VERSION = "PARKWISE_V2";
 const Zone ZONES[] = {Zone::Regular, Zone::Vip};
 
 bool parseZone(const std::string& text, Zone& zone) {
@@ -38,19 +39,20 @@ std::string location(Zone zone, Spot spot) {
 bool readTicket(std::istringstream& in, Ticket& t, int clock) {
     std::string zone;
     int tier;
-    if (!(in >> t.plate >> tier >> zone >> t.spot.row >> t.spot.col >> t.entryMinute))
+    if (!(in >> t.plate >> tier >> zone >> t.spot.row >> t.spot.col >> t.entryMinute >> t.vipFee))
         return false;
     if ((tier != 0 && tier != 1) || !parseZone(zone, t.zone)) return false;
     t.vip = tier == 1;
     return !t.plate.empty() && ParkingLot::normalizePlate(t.plate) == t.plate &&
         (t.vip || t.zone == Zone::Regular) && validSpot(t.zone, t.spot) &&
-        t.entryMinute >= 0 && t.entryMinute <= clock;
+        t.entryMinute >= 0 && t.entryMinute <= clock &&
+        (t.vipFee == 0 || (t.vip && t.vipFee == VIP_REGISTRATION_FEE));
 }
 
 std::string ticketRecord(const Ticket& t) {
     std::ostringstream out;
     out << t.plate << ' ' << t.vip << ' ' << ParkingLot::zoneName(t.zone) << ' '
-        << t.spot.row << ' ' << t.spot.col << ' ' << t.entryMinute;
+        << t.spot.row << ' ' << t.spot.col << ' ' << t.entryMinute << ' ' << t.vipFee;
     return out.str();
 }
 } // namespace
@@ -125,16 +127,25 @@ double ParkingLot::calculateFee(bool vip, int minutes) {
 std::string ParkingLot::admit(const WaitingVehicle& vehicle, Zone zone) {
     Spot spot;
     if (!pool(zone).take(spot)) return "Gate closed: zone full.";
+    // Complete registration only when admitted; the same path serves both queues.
+    const bool newVip = vehicle.pendingRegistration && !isVip(vehicle.plate);
+    const int fee = newVip ? VIP_REGISTRATION_FEE : 0;
     tickets_.emplace(vehicle.plate, std::make_unique<Ticket>(
-        Ticket{vehicle.plate, vehicle.vip, zone, spot, clock_}));
-    return "Gate opened: " + vehicle.plate + " parked at " + location(zone, spot) + ".";
+        Ticket{vehicle.plate, vehicle.vip, zone, spot, clock_, fee}));
+    std::string message = "Gate opened: " + vehicle.plate + " parked at " + location(zone, spot) + ".";
+    if (newVip) {
+        vipMembers_.insert(vehicle.plate);
+        message += "\nVIP registered: " + vehicle.plate + " | HK$99 due at checkout.";
+    }
+    return message;
 }
 
-std::string ParkingLot::checkIn(const std::string& input) {
+std::string ParkingLot::checkIn(const std::string& input, bool registerVip) {
     std::string plate = normalizePlate(input);
     if (plate.empty()) return "Invalid licence plate (1-16 letters/digits).";
     if (contains(plate)) return "Entry denied: vehicle already parked or waiting.";
-    WaitingVehicle vehicle{plate, isVip(plate)};
+    const bool alreadyVip = isVip(plate);
+    WaitingVehicle vehicle{plate, alreadyVip || registerVip, registerVip && !alreadyVip};
     if (canUseVipZone(vehicle.vip) && !vip_.empty()) return admit(vehicle, Zone::Vip);
     if (!regular_.empty()) return admit(vehicle, Zone::Regular);
 
@@ -143,7 +154,8 @@ std::string ParkingLot::checkIn(const std::string& input) {
         ? Zone::Vip : Zone::Regular;
     queue(target).push(vehicle);
     return "Gate closed: " + plate + " joined " + zoneName(target) +
-        " queue at position " + std::to_string(queueSize(target)) + ".";
+        " queue at position " + std::to_string(queueSize(target)) + "." +
+        (vehicle.pendingRegistration ? "\nVIP registration pending until admission." : "");
 }
 
 std::string ParkingLot::checkOut(const std::string& input) {
@@ -151,12 +163,14 @@ std::string ParkingLot::checkOut(const std::string& input) {
     if (it == tickets_.end()) return "Exit denied: no parked vehicle with that plate.";
     Ticket ticket = *it->second;
     int minutes = clock_ - ticket.entryMinute;
-    double fee = calculateFee(ticket.vip, minutes);
+    double fee = calculateFee(ticket.vip, minutes) + ticket.vipFee;
     history_.push_back({ticket, clock_, fee});
     tickets_.erase(it); // releases dynamically allocated ticket
     pool(ticket.zone).put(ticket.spot);
     std::string message = "Exit gate opened: " + ticket.plate + ", " +
         std::to_string(minutes) + " minutes, HK$" + std::to_string(static_cast<int>(fee)) + ".";
+    if (ticket.vipFee != 0)
+        message += "\nIncludes VIP registration HK$" + std::to_string(ticket.vipFee) + ".";
     // Only the released zone admits one waiting car, in FIFO order.
     auto& line = queue(ticket.zone);
     if (!line.empty()) {
@@ -209,10 +223,13 @@ void ParkingLot::exportState(std::vector<std::string>& parking,
     parking = {VERSION};
     history = {VERSION};
     clock = {std::to_string(clock_)};
+    // Membership records survive even after all associated tickets have left.
+    for (const auto& plate : vipMembers_) parking.push_back("M " + plate);
     for (const auto& item : tickets_) parking.push_back("P " + ticketRecord(*item.second));
     for (Zone zone : ZONES) {
         for (const auto& vehicle : getQueue(zone))
-            parking.push_back("Q " + vehicle.plate + " " + (vehicle.vip ? "1 " : "0 ") + zoneName(zone));
+            parking.push_back("Q " + vehicle.plate + " " + (vehicle.vip ? "1 " : "0 ") +
+                              zoneName(zone) + " " + (vehicle.pendingRegistration ? "1" : "0"));
         // Preserve even the order of free spots across save and reload.
         for (Spot spot : pool(zone).list())
             parking.push_back("F " + zoneName(zone) + " " + std::to_string(spot.row) +
@@ -237,7 +254,7 @@ bool ParkingLot::restoreState(const std::vector<std::string>& parking,
     if (!(time >> next.clock_) || !atEnd(time) || next.clock_ < 0 ||
         next.clock_ > MAX_MINUTES) return false;
 
-    std::set<std::string> plates;
+    std::set<std::string> plates, savedMembers, chargedMembers;
     std::set<std::tuple<Zone, int, int>> slots;
     for (Zone zone : ZONES) {
         Spot unused;
@@ -248,7 +265,12 @@ bool ParkingLot::restoreState(const std::vector<std::string>& parking,
         std::istringstream in(parking[i]);
         std::string kind;
         if (!(in >> kind)) return false;
-        if (kind == "P") {
+        if (kind == "M") {
+            std::string plate;
+            if (!(in >> plate) || !atEnd(in) || normalizePlate(plate) != plate ||
+                !savedMembers.insert(plate).second) return false;
+            next.vipMembers_.insert(plate);
+        } else if (kind == "P") {
             Ticket t;
             if (!readTicket(in, t, next.clock_) || !atEnd(in) ||
                 !plates.insert(t.plate).second ||
@@ -256,14 +278,15 @@ bool ParkingLot::restoreState(const std::vector<std::string>& parking,
             next.tickets_.emplace(t.plate, std::make_unique<Ticket>(t));
         } else if (kind == "Q") {
             WaitingVehicle v;
-            int tier;
+            int tier, pending;
             std::string zoneText;
             Zone zone;
-            if (!(in >> v.plate >> tier >> zoneText) || !atEnd(in) ||
+            if (!(in >> v.plate >> tier >> zoneText >> pending) || !atEnd(in) ||
                 !parseZone(zoneText, zone) || (tier != 0 && tier != 1) ||
-                (tier == 0 && zone == Zone::Vip) || normalizePlate(v.plate) != v.plate ||
-                !plates.insert(v.plate).second) return false;
+                (pending != 0 && pending != 1) || (tier == 0 && (pending || zone == Zone::Vip)) ||
+                normalizePlate(v.plate) != v.plate || !plates.insert(v.plate).second) return false;
             v.vip = tier == 1;
+            v.pendingRegistration = pending == 1;
             next.queue(zone).push(v);
         } else if (kind == "F") {
             Zone zone;
@@ -280,6 +303,17 @@ bool ParkingLot::restoreState(const std::vector<std::string>& parking,
     for (Zone zone : ZONES)
         if (!next.queue(zone).empty() && !next.pool(zone).empty()) return false;
 
+    // Check registry and one-time charges independently of record order.
+    error = "Invalid VIP membership or registration charge.";
+    for (const auto& item : next.tickets_) {
+        const Ticket& t = *item.second;
+        if (t.vip && !savedMembers.count(t.plate)) return false;
+        if (t.vipFee && !chargedMembers.insert(t.plate).second) return false;
+    }
+    for (Zone zone : ZONES)
+        for (const auto& v : next.getQueue(zone))
+            if (v.vip && !v.pendingRegistration && !savedMembers.count(v.plate)) return false;
+
     for (std::size_t i = 1; i < history.size(); ++i) {
         error = "Invalid history record at line " + std::to_string(i + 1);
         std::istringstream in(history[i]);
@@ -291,8 +325,9 @@ bool ParkingLot::restoreState(const std::vector<std::string>& parking,
             tx.exitMinute < tx.ticket.entryMinute || tx.exitMinute > next.clock_ ||
             (!next.history_.empty() && tx.exitMinute < next.history_.back().exitMinute))
             return false;
-        tx.fee = calculateFee(tx.ticket.vip, tx.exitMinute - tx.ticket.entryMinute);
-        if (fee != tx.fee) return false;
+        tx.fee = calculateFee(tx.ticket.vip, tx.exitMinute - tx.ticket.entryMinute) + tx.ticket.vipFee;
+        if (fee != tx.fee || (tx.ticket.vip && !savedMembers.count(tx.ticket.plate)) ||
+            (tx.ticket.vipFee && !chargedMembers.insert(tx.ticket.plate).second)) return false;
         next.history_.push_back(tx);
     }
     *this = std::move(next);
