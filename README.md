@@ -1,74 +1,234 @@
-# COMP2113 Group Project (2026–2027, Semester 1)
+# ParkWise — Smart Parking Lot Management System
 
-> **Status:** In development — ParkWise (parking lot management system).
+**COMP2113 Programming Technologies | Group Project | 2026–2027, Semester 1**
 
-## Important dates
-- **December 4, 2026:** Final project, documentation, and demo links due on Moodle.
-- **December 5, 2026:** Individual self-evaluation and peer evaluation due.
+ParkWise is a terminal-based C++ application that simulates the operation of a 120-space car park. It assigns parking spaces according to membership eligibility and availability, manages waiting vehicles, calculates parking charges and records completed transactions. A simulated clock and persistent storage allow the operator to reproduce parking scenarios and resume an earlier session without losing the car park's state.
 
-## Team
-| Member | GitHub username | Responsibility |
-|---|---|---|
-| Yau Ka Long Matto | MattoYau | Coordinator / integration |
-| Lin Fung Kit | Akar1za | To be decided |
-| Member 3 | To be filled | To be decided |
+## Team Members
 
-**Repository access:** Keep this repository **private**, and grant the teaching-team account `engg1340comp2113` access.
+| Name | University ID | GitHub | Primary contributions |
+| --- | --- | --- | --- |
+| Yau Ka Long Matto | [Insert UID] | [MattoYau](https://github.com/MattoYau) | Project coordination, main program, parking logic, storage, UI and integration |
+| Lin Fung Kit | [Insert UID] | [Akar1za](https://github.com/Akar1za) | Shared types, membership pricing, free-space pool and module design |
 
-## Project proposal
-**Topic:** Parking Lot Management — ParkWise.
-**Core features:**
-- 120 spaces in two zones: Regular 100 (10x10), VIP 20 (4x5)
-- VIP checked against a plate list; VIP may fall back to the Regular zone
-- FIFO waiting queue when a zone is full
-- Simulated clock; fees computed from parking duration
-- Persistent storage in data/*.txt
+> Confirm the final official group roster and university IDs before submission. Include any additional officially registered member as required by the teaching team.
 
-**Target:** A complete C++17 command-line application with a clear workflow and demonstrable correctness.
+## Features and Coding Requirements
 
-**Suggested options:** Parking Lot Management or Inventory & Sales Management. Record the final choice, core features, and scope here before development.
+| COMP2113 requirement | How it is implemented |
+| --- | --- |
+| Non-syllabus topic: Smart pointers and RAII | [parking.h](parking.h) stores active tickets as `std::unique_ptr<Ticket>` in a map. In [parking.cpp](parking.cpp), `admit()` allocates tickets with `std::make_unique`, `checkOut()` erases them, and `restoreState()` transfers a validated state using `std::move`. |
+| Non-syllabus topic: Object-oriented polymorphism | [member.h](member.h) defines the abstract `Member` base class, with `RegularMember` and `VipMember` derived classes. [member.cpp](member.cpp) defines their respective pricing rules. `ParkingLot::calculateFee()` invokes the virtual `calcFee()` method through a base-class reference. |
+| Data structures | `Ticket`, `WaitingVehicle`, `Transaction` and `Spot` represent system records. A `std::map` indexes active tickets by plate; `std::queue` implements FIFO waiting lines; `std::vector` stores free spaces and transactions; `std::set` stores VIP plates and checks duplicate records. |
+| Dynamic memory management | Entry creates a dynamically allocated ticket with `std::make_unique`. Erasing its owning smart pointer on departure automatically releases the memory, avoiding manually paired `new` and `delete` calls. |
+| File input/output | [storage.cpp](storage.cpp) implements text-file reading, writing and validation. [main.cpp](main.cpp) loads records on startup and stages updated state before saving on exit. |
+| Multiple source files | Source and header files separate shared types, membership pricing, free-space management, parking logic, storage, UI and application coordination. The Makefile manages compilation. |
+| Modular operations and interface | `runMenu()` handles terminal interaction. `checkIn()`, `checkOut()`, `advanceTime()`, `searchVehicle()`, `printMap()`, `printQueues()` and `printReport()` provide distinct operations. |
+| Design for testability | A deterministic simulated clock, fixed parking dimensions, predictable free-space selection and text commands make tests reproducible without random arrivals or real-time waiting. |
 
-## Minimum technical requirements
-- [ ] A genuinely non-syllabus C++ topic, implemented and explained
-- [ ] Appropriate data structures
-- [ ] Explicit dynamic memory management (e.g., smart pointers)
-- [ ] Persistent file input/output, including restart verification
-- [ ] Multiple .h and .cpp files with a main.cpp
-- [ ] Modular functions and a working menu/operational flow
-- [ ] Clean compilation on the CS Academy Ubuntu server
+The two primary self-learned C++ topics are further explained in [LEARNING_MATERIALS.md](LEARNING_MATERIALS.md).
 
-## How to collaborate
-1. **Pick an Issue** and assign its owner. Confirm any shared interfaces before coding.
-2. Clone the repo, update `main`, and create a new branch named `feature/<short-task-name>`.
-3. Work on one small change; compile and test locally.
-4. Commit with a descriptive message, push the branch, and open a pull request (PR) into `main`.
-5. Another teammate reviews the PR, checks build/test evidence, and merges it.
-6. Update `main` before starting the next task. Keep `main` stable.
+## Libraries and Dependencies
 
-More details: [CONTRIBUTING.md](CONTRIBUTING.md).
+ParkWise uses the C++17 standard library, including `<memory>`, `<map>`, `<queue>`, `<set>`, `<vector>`, `<filesystem>`, `<fstream>`, `<sstream>` and `<iomanip>`.
 
-## Build instructions
-**To be completed once the C++ files and Makefile are implemented.** Target the university Ubuntu server using `g++ -std=c++17 -pedantic-errors`. Provide exact `make` and run commands here.
+No external libraries, services, camera hardware or root installation are required.
 
-## Required submission files
-- C++ source and header files plus `Makefile`
-- [LEARNING_MATERIALS.md](LEARNING_MATERIALS.md)
-- [TESTING_REPORT.md](TESTING_REPORT.md)
-- [AI_USAGE.md](AI_USAGE.md)
-- This README, including team IDs, technical requirement mapping, build instructions, and video link
+## Build and Run
 
-## Technical requirement mapping
-| Requirement | Actual file/function | How demonstrated |
-|---|---|---|
-| Non-syllabus feature | TBD | TBD |
-| Data structures | TBD | TBD |
-| Dynamic memory | TBD | TBD |
-| File I/O | TBD | TBD |
-| Multi-file architecture | TBD | TBD |
-| Modular operations | TBD | TBD |
+**Requirements:** A C++17-compatible g++ compiler and GNU Make on Ubuntu (CS Academy server).
 
-## Video demo
-**Link:** TBD (maximum 2 minutes; must show working features, persistence, and non-syllabus topic).
+From the repository root, build and run:
 
-## Final hand-in
-Submit **two links on Moodle**: (1) this GitHub repository and (2) the accessible demo video. Verify that the teaching team can access both.
+```bash
+make
+./main
+```
+
+Remove generated build files:
+
+```bash
+make clean
+```
+
+Alternatively, compile directly using the required C++ standard:
+
+```bash
+g++ -std=c++17 -pedantic-errors -Wall -Wextra *.cpp -o main
+./main
+```
+
+By default, persistent records are stored in the `data/` directory. To use a different dataset:
+
+```bash
+./main --data-dir demo_data
+```
+
+Use `./main --help` to see the available command-line options.
+
+## Main Flow
+
+1. Load the VIP licence plate registry and previously saved parking state.
+2. Accept an operational command through the terminal menu.
+3. On arrival, determine the vehicle's membership and allocate an eligible space or place it in a waiting queue.
+4. Advance the simulated clock to represent elapsed parking time.
+5. On departure, calculate the charge, record the transaction and release the space. If a vehicle is waiting in that zone's queue, admit it automatically.
+6. Inspect the map, search for vehicles, review queues or view transactions as needed.
+7. Save the current state and close the program using `EXIT`.
+
+## Terminal Commands
+
+Commands are case-insensitive. Licence plates consist of 1–16 letters or digits and are normalised to uppercase.
+
+| Command | Purpose |
+| --- | --- |
+| `AB1234 IN` | Check in an arriving vehicle |
+| `AB1234 OUT` | Check out a parked vehicle and calculate its fee |
+| `WAIT 60` | Advance the simulated clock by 60 minutes |
+| `FIND AB1234` | Find a parked or waiting vehicle |
+| `MAP` | Display both parking zones and remaining capacity |
+| `QUEUES` | Display waiting vehicles in FIFO order |
+| `REPORT` | Display completed transactions and revenue |
+| `HELP` | Display the command menu |
+| `EXIT` | Save state and exit |
+
+The alternative gate syntax `IN AB1234` and `OUT AB1234` is also supported. End-of-input returns from the menu and triggers saving.
+
+## Parking Zones and Allocation
+
+| Zone | Layout | Capacity | Eligible members |
+| --- | --- | ---: | --- |
+| Regular | 10 rows × 10 columns | 100 | Regular and VIP |
+| VIP | 4 rows × 5 columns | 20 | VIP only |
+| **Total** | | **120** | |
+
+Regular members may only use the regular zone. VIP members are assigned a VIP space first and may use a regular space if the VIP zone is full. The free-space pool assigns concrete coordinates, which are presented as one-based row and column numbers.
+
+The entrance gate admits a vehicle only when an eligible space is available. Waiting vehicles do not occupy parking spaces. Invalid licence plates and duplicate parked or queued vehicles are rejected.
+
+### Waiting Queues
+
+ParkWise maintains one first-in, first-out (FIFO) queue per zone.
+
+- A regular member joins the regular queue when the regular zone is full, regardless of VIP availability.
+- A VIP member joins the shorter queue when both zones are full. Equal queue lengths favour the VIP queue.
+- When a vehicle departs, exactly one waiting vehicle from that zone is automatically admitted if the queue is non-empty.
+- Vehicles do not switch queues. Parking duration begins when a vehicle is admitted, not when it joins a queue.
+
+## Membership and Parking Fees
+
+Membership is determined using a licence plate registry. The fee depends on membership, not the physical zone occupied.
+
+| Membership | Pricing rule |
+| --- | --- |
+| Regular | HK$20 per started hour, minimum one hour |
+| VIP | First 30 minutes free, then HK$10 per started hour |
+
+| Parking duration | Regular fee (HK$) | VIP fee (HK$) |
+| ---: | ---: | ---: |
+| 0 minutes | 20 | 0 |
+| 30 minutes | 20 | 0 |
+| 31 minutes | 20 | 10 |
+| 60 minutes | 20 | 10 |
+| 61 minutes | 40 | 10 |
+| 90 minutes | 40 | 10 |
+| 91 minutes | 40 | 20 |
+| 120 minutes | 40 | 20 |
+
+A VIP member parked in the regular zone retains VIP pricing. The membership class hierarchy encapsulates the two fee policies.
+
+The clock starts at minute 0 in a new session and advances only through a valid `WAIT` command. It is restored after restarting, and no real-world waiting is needed. Parking charges and licence plate detection are simulated; the application does not process real payments or camera images.
+
+## Parking Map, Vehicle Search and Reports
+
+The `MAP` command renders both zones using active tickets rather than maintaining a separate stored grid.
+
+| Symbol | Meaning |
+| --- | --- |
+| `.` | Available space |
+| `R` | Space occupied by a regular member |
+| `V` | Space occupied by a VIP member |
+
+Each zone shows its occupied and available space counts. `FIND` returns a vehicle's parking location or queue position. The command prompt displays the simulated minute and remaining capacity.
+
+After departure, the receipt displays the fee, duration, member tier and zone. `REPORT` shows the licence plate, tier, zone, entry and exit times, duration and fee for each completed transaction, plus regular, VIP and total revenue.
+
+## Persistent Data
+
+Four plain-text files are used in the selected data directory.
+
+| File | Contents |
+| --- | --- |
+| `vip_members.txt` | Optional registry: one VIP licence plate per line |
+| `parking_state.txt` | Active tickets, available spaces and both queues in order |
+| `history.txt` | Completed transactions and calculated fees |
+| `clock.txt` | Current simulated minute |
+
+If all three state files are absent, the system starts with an empty car park. A missing VIP registry means that no vehicles are registered as VIP. If only part of the saved state exists or a record is invalid, startup fails rather than silently resetting the parking data.
+
+Restoration validates coordinates, capacity, duplicate plates, queue eligibility and transaction fees. The system constructs a temporary parking state before replacing its current one. Storage handles line endings and stream errors separately from parking logic.
+
+On exit, updated state files are staged at temporary paths before replacement. Individual replacements are atomic on the target Linux environment; the three-file save is not a single atomic transaction.
+
+## Example Session
+
+To try the program with a registered VIP vehicle without affecting an existing dataset:
+
+```bash
+demo_dir=$(mktemp -d)
+printf 'VIP1\n' > "$demo_dir/vip_members.txt"
+./main --data-dir "$demo_dir"
+```
+
+Enter the following commands:
+
+```text
+AB1234 IN
+VIP1 IN
+MAP
+WAIT 61
+FIND AB1234
+AB1234 OUT
+VIP1 OUT
+REPORT
+EXIT
+```
+
+The regular vehicle is assigned a regular space and the VIP vehicle is assigned a VIP space. After 61 minutes, their charges are HK$40 and HK$10 respectively. The report displays two completed transactions and total revenue of HK$50.
+
+Start the program again with the same directory:
+
+```bash
+./main --data-dir "$demo_dir"
+```
+
+Use `REPORT` to inspect the restored transactions and `EXIT` to close the program.
+
+## Source Layout
+
+| File | Purpose |
+| --- | --- |
+| [type.h](type.h) | Shared zone enumeration and spot coordinates |
+| [member.h](member.h), [member.cpp](member.cpp) | Abstract membership interface and derived pricing policies |
+| [freepool.h](freepool.h), [freepool.cpp](freepool.cpp) | Available space management for each zone |
+| [parking.h](parking.h), [parking.cpp](parking.cpp) | Active tickets, VIP registry, allocation, gate control, queues, fees, clock, history and state conversion |
+| [storage.h](storage.h), [storage.cpp](storage.cpp) | Generic text-file reading, writing, validation and string utilities |
+| [ui.h](ui.h), [ui.cpp](ui.cpp) | Command menu, input parsing, parking map, queue display, receipts and reports |
+| [main.h](main.h), [main.cpp](main.cpp) | Application configuration, startup, persistence coordination and entry point |
+| [Makefile](Makefile) | C++17 build and clean rules |
+
+The main program connects the interface and storage. The parking manager depends on the free-space and membership modules, whereas storage operates only on plain text.
+
+## Project Documentation
+
+- [LEARNING_MATERIALS.md](LEARNING_MATERIALS.md) — Self-learned C++ concepts, application examples and technical explanations.
+- [TESTING_REPORT.md](TESTING_REPORT.md) — Testing methodology, boundary conditions, invalid inputs and persistence verification.
+- [AI_USAGE.md](AI_USAGE.md) — AI tools, prompt history, workflow and verification of AI-assisted development.
+
+## Video Demonstration
+
+**Video link:** [Insert accessible video URL before submission]
+
+The demonstration is limited to two minutes and showcases parking operations, the terminal interface, membership pricing, queues, file persistence and non-syllabus C++ features.
+
+For Moodle submission, provide this [GitHub repository](https://github.com/MattoYau/COMP2113-GP) and the accessible video link. The repository must remain private, with access granted to the teaching-team account `engg1340comp2113`.
