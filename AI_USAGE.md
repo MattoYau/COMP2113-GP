@@ -5,6 +5,7 @@ Record each AI tool, its actual model (when known), and which teammate used it. 
 | Tool | Model | Used by | Used for |
 |---|---|---|---|
 | DeepSeek Harness (desktop client) | DeepSeek V4.1 Flash | Lin Fung Kit | Requirement analysis, design discussion, drafting and reviewing C++ code, explaining C++ features |
+| ChatGPT Web Version | ChatGPT 6.2 | Yau Ka Long Matto | Explanation of Requirements, project breakdown, Debugging C++ code, suggestions of implementation of non-syllabus topics |
 
 ## 2. Complete prompt history
 Store complete prompts and relevant outputs or links/records to complete interaction histories, organized chronologically. The assignment requires complete prompt history, not just selected examples.
